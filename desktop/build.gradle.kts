@@ -26,7 +26,7 @@ compose.desktop {
             modules("java.instrument", "jdk.unsupported", "jdk.crypto.ec", "java.naming")
             // FFmpeg goes in appResources/<os>-<arch>/ffmpeg (downloaded by CI, not committed).
             appResourcesRootDir.set(layout.projectDirectory.dir("appResources"))
-            targetFormats(TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ClipForge"
             packageVersion = "0.10.0"
             description = "Long gameplay in. Vertical clips out."

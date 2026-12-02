@@ -15,8 +15,8 @@ android {
         applicationId = "com.clipforge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.10.1"
+        versionCode = 13
+        versionName = "1.0.0"
 
         ndk {
             // 64-bit phones + emulators. Add "armeabi-v7a" for old 32-bit devices.
@@ -40,10 +40,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // R8 shrinking stays off until a minified build has been tested on a real device:
+            // the release build runs exactly the code the tests cover, just not debuggable.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Release signing is configured by the developer; see README.
+            // Same key as the debug builds so 1.0 installs over 0.x without losing projects.
+            // A Google Play launch needs its own upload key (see README).
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

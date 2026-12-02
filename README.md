@@ -4,7 +4,7 @@ Android app (and a Windows desktop app in progress) that turns long gameplay rec
 Claude picks the moments and writes titles, and every Claude call goes through a small Cloudflare
 Worker so the Anthropic API key never ships inside the APK.
 
-> **Status: all 6 phases built.** See [Roadmap](#roadmap) and [Known limits](#known-limits).
+> **Status: 1.0.0 released (Android). Windows desktop app in preview.** See [Roadmap](#roadmap) and [Known limits](#known-limits).
 
 ## What works now
 
@@ -135,10 +135,11 @@ Main libraries: AGP 9.5, Kotlin 2.4 (AGP built-in Kotlin), Compose BOM 2026.09 /
 GitHub Actions builds the app on every push (`.github/workflows/android.yml`):
 
 - **Always-current download:** https://github.com/CMDEVSARNIA/ClipForge/releases/download/latest-debug/ClipForge-latest.apk (it's replaced on every push).
-- **Releases → "ClipForge (latest debug build)"**: the same APK, also under its version name.
+- **Releases → "ClipForge (latest build)"**: the same APK, also under its version name.
 - **Actions → a run → Artifacts**: the same APK, zipped.
-- Pushing a tag like `v1.0.0` creates a proper release with the APK attached.
-- **Windows installer (preview):** https://github.com/CMDEVSARNIA/ClipForge/releases/download/latest-debug/ClipForge-Desktop-latest.msi, built on a Windows runner a few minutes after the APK. It isn't code-signed yet, so Windows SmartScreen asks you to confirm (More info → Run anyway).
+- Pushing a tag like `v1.0.0` creates a proper release with the APK and the Windows installers attached.
+- **Windows setup (preview):** https://github.com/CMDEVSARNIA/ClipForge/releases/download/latest-debug/ClipForge-Desktop-Setup-latest.exe (an `.msi` is published too, as `ClipForge-Desktop-latest.msi`), built on a Windows runner a few minutes after the APK. It isn't code-signed yet, so Windows SmartScreen asks you to confirm (More info → Run anyway).
+- The APK is the **release** build (not debuggable, R8 shrinking off until a minified build is tested on a device), signed with the same key as every earlier build so it updates in place.
 
 ### Run the desktop app from source
 
@@ -185,9 +186,11 @@ over the previous one without "App not installed" signature conflicts. Don't use
 
 ### Release build
 
-`./gradlew assembleRelease` produces an unsigned, minified APK. Sign it with your own keystore
-(`apksigner sign --ks my-release.jks app-release-unsigned.apk`) or add a `release` signing config
-that reads credentials from environment variables. Never commit a release keystore.
+`./gradlew assembleRelease` produces `app-release.apk`: not debuggable, signed with the committed
+public key (`app/debug.keystore`) so it installs over every earlier build. That's fine for sharing the
+APK directly. For Google Play, create a private upload key, keep it out of git (e.g. a GitHub secret)
+and switch the `release` signing config to read it from environment variables; Play App Signing then
+manages the key users' devices see. Turn on R8 (`isMinifyEnabled`) only after testing a minified build on a phone.
 
 ## Project layout
 

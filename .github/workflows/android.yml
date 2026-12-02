@@ -40,7 +40,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease
 
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
@@ -49,14 +49,14 @@ jobs:
         id: apk
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          NAME="ClipForge-${VERSION}-debug.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$NAME"
+          NAME="ClipForge-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ClipForge-debug-apk
+          name: ClipForge-apk
           path: ${{ steps.apk.outputs.name }}
 
       - name: Move the latest-debug tag to this commit
@@ -83,19 +83,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-debug
-          name: ClipForge (latest debug build)
+          name: ClipForge (latest build)
           prerelease: true
           make_latest: false
           body: |
             Built from `${{ github.sha }}` on `${{ github.ref_name }}` (version ${{ steps.apk.outputs.version }}).
 
             **Android:** download the .apk on your phone and open it to install (allow "Install unknown apps" for your browser).
-            Signed with the repo's debug key, so it updates earlier ClipForge debug installs in place.
+            Signed with the same key as every earlier build, so it updates ClipForge in place and keeps your projects.
             Always-current link: https://github.com/${{ github.repository }}/releases/download/latest-debug/ClipForge-latest.apk
 
-            **Windows (preview):** the .msi installer appears here a few minutes after the APK.
-            It isn't code-signed yet, so Windows shows "Windows protected your PC": choose More info, then Run anyway.
-            Always-current link: https://github.com/${{ github.repository }}/releases/download/latest-debug/ClipForge-Desktop-latest.msi
+            **Windows (preview):** the setup .exe (and an .msi) appear here a few minutes after the APK.
+            They aren't code-signed yet, so Windows shows "Windows protected your PC": choose More info, then Run anyway.
+            Always-current link: https://github.com/${{ github.repository }}/releases/download/latest-debug/ClipForge-Desktop-Setup-latest.exe
           files: |
             ${{ steps.apk.outputs.name }}
             ClipForge-latest.apk
@@ -104,8 +104,19 @@ jobs:
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
+          name: ClipForge ${{ steps.apk.outputs.version }}
+          prerelease: false
+          make_latest: true
           files: ${{ steps.apk.outputs.name }}
-          generate_release_notes: true
+          body: |
+            **Android:** download `${{ steps.apk.outputs.name }}` on your phone and open it (allow "Install unknown apps" for your browser).
+            It updates any earlier ClipForge install in place; your projects and settings stay.
+
+            **Windows (preview):** `ClipForge-Desktop-Setup-*.exe` is added a few minutes after the APK.
+            It isn't code-signed yet: on "Windows protected your PC", choose More info, then Run anyway.
+            The desktop app currently imports and previews videos; finding moments and exporting are coming.
+
+            Both apps need your ClipForge Worker URL and invite code (Settings).
 
   desktop-windows:
     needs: build
@@ -151,30 +162,36 @@ jobs:
           name: desktop-test-report
           path: desktop/build/reports/tests
 
-      - name: Build the installer
-        run: ./gradlew --no-daemon -Pclipforge.desktopOnly=true :desktop:packageMsi
+      - name: Build the installers
+        run: ./gradlew --no-daemon -Pclipforge.desktopOnly=true :desktop:packageExe :desktop:packageMsi
 
-      - name: Name the installer
+      - name: Name the installers
         id: msi
         run: |
           VERSION=$(sed -n 's/.*packageVersion = "\([^"]*\)".*/\1/p' desktop/build.gradle.kts)
           NAME="ClipForge-Desktop-${VERSION}.msi"
+          EXE="ClipForge-Desktop-Setup-${VERSION}.exe"
           cp desktop/build/compose/binaries/main/msi/*.msi "$NAME"
+          cp desktop/build/compose/binaries/main/exe/*.exe "$EXE"
           cp "$NAME" ClipForge-Desktop-latest.msi
+          cp "$EXE" ClipForge-Desktop-Setup-latest.exe
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          ls -la *.msi
+          echo "exe=$EXE" >> "$GITHUB_OUTPUT"
+          ls -la *.msi *.exe
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ClipForge-Desktop-msi
-          path: ${{ steps.msi.outputs.name }}
+          name: ClipForge-Desktop-installers
+          path: |
+            ${{ steps.msi.outputs.exe }}
+            ${{ steps.msi.outputs.name }}
 
       - name: Remove older installers from the latest-debug release
         if: github.ref_type == 'branch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest-debug --json assets -q '.assets[].name' | { grep -E '\.msi$' || true; } | while read -r name; do
+          gh release view latest-debug --json assets -q '.assets[].name' | { grep -E '\.(msi|exe)$' || true; } | while read -r name; do
             [ -n "$name" ] && gh release delete-asset latest-debug "$name" -y
           done
 
@@ -182,10 +199,12 @@ jobs:
         if: github.ref_type == 'branch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload latest-debug "${{ steps.msi.outputs.name }}" ClipForge-Desktop-latest.msi --clobber
+        run: |
+          gh release upload latest-debug "${{ steps.msi.outputs.exe }}" ClipForge-Desktop-Setup-latest.exe \
+            "${{ steps.msi.outputs.name }}" ClipForge-Desktop-latest.msi --clobber
 
       - name: Add the installer to the tagged release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" "${{ steps.msi.outputs.name }}" --clobber
+        run: gh release upload "${{ github.ref_name }}" "${{ steps.msi.outputs.exe }}" "${{ steps.msi.outputs.name }}" --clobber
